@@ -1,0 +1,36 @@
+# Landmark survival, measurement and interaction analyses
+
+This is a reconstructed implementation. It is specific to the primary MIMIC-IV HCC cohort and independently fitted class assignments. It uses R and the survival package. The test environment ran R 4.6.1 with survival 3.8-6. No network requests or participant-level files are produced by this script.
+
+## Running
+
+Set HCC_REBUILD_WORK to a private local workspace outside the source tree. Run the cohort and laboratory reconstruction, class search and primary clinical association stages first. The inputs are lab/analytic_strict_hcc_dynamic_features.csv.gz and lcmm/private/trajectory_class_assignments_accepted.csv.gz within that workspace. The script can be invoked from any working directory.
+
+    Rscript --vanilla /path/to/survival/run_survival.R
+
+The script writes tables under results/survival and vector PDF and 300 dpi PNG files under figures. The figures are Figure_3_KM and Figure_S4_subgroups. If HCC_AUDIT is 1, set HCC_ZIP to an authorized local copy of the reference archive. Only the final audit reads those reference tables. It checks row order and headers, missingness, exact text and integer values, and floating-point values with absolute tolerance 1e-8. The reference run agreed on all 8,750 cells in nine tables. The largest absolute gap was below 4.3e-11. This comparison supports computational reproducibility on the same observations. It cannot prove the original source implementation was identical or establish external validity.
+
+## Table 05 and Figure 3
+
+For each marker, we restricted the analysis to first qualifying admissions alive and still hospitalized after 72 hours with measurements in at least two of the three laboratory windows. We used the ordered modal assignments from the selected model. Class 1 corresponds to the lowest observed mean standardized level. A patient can contribute to several marker analyses.
+
+Follow-up begins 72 hours after hospital admission. It ends at death or day 90 after admission, yielding at most 87 days. Hospital discharge does not censor death ascertainment. We used the recorded death timestamp when available and otherwise used midnight at the start of the reported date. The analysis assumes complete ascertainment of the archived day-90 outcome and no earlier administrative censoring.
+
+Adjusted Cox models include age, sex, cirrhosis, viral hepatitis, alcohol-related liver disease, diabetes, chronic kidney disease and metastatic cancer, with Efron handling of tied events. Hazard ratios are follow-up summaries when proportional hazards are violated. Scaled Schoenfeld residual tests use the Kaplan-Meier time transform, a joint test for each model term, and an overall test. HR confidence limits use the log estimate plus or minus 1.96 standard errors. Benjamini-Hochberg correction covers the 12 individual contrast tests. Kaplan-Meier plots are unadjusted. Counts below panels refer to the patients still at risk at the indicated time, immediately before any event or censoring at that time. The event-time curve table uses log-scale pointwise survival limits.
+
+Table_05_trajectory_rmst90.csv reconstructs the *historical unadjusted* restricted mean survival time differences. It does not replace the revised covariate-adjusted RMST analysis. Each row compares the listed class with class 1. The sample size and deaths on each row are for those two classes only. Without censoring before the time limit the Kaplan-Meier area equals the mean observed truncated follow-up. The variance of a class mean is the sum of squared deviations divided by the square of the class size. The contrast uses the sum of the two class variances, a normal interval using the 97.5th percentile, and two-sided normal P values. Benjamini-Hochberg adjustment uses a separate family of 12 RMST contrasts.
+
+## Table 09
+
+The descriptive and informative-measurement analyses include all 997 patients and the eight directly measured laboratory markers. Windows with observations are counted from the first 72 hours and an absent test count is treated as zero. The historical field trajectory_eligible denotes at least two measured windows, without requiring hospitalization or survival through hour 72. It should not be equated with the separate 72-hour trajectory risk set. For each marker, logistic models relate death by day 90 to any testing, testing in two or more windows or the standardized natural logarithm of one plus the test count. Each model adjusts for the same eight clinical variables. All 24 exposure tests are adjusted together using Benjamini-Hochberg. These descriptions include early deaths and discharges. They cannot isolate a causal effect of testing.
+
+Inverse-probability weighting uses the full set of patients alive and still hospitalized at hour 72. The script checks each marker's assigned admissions against the admissions with at least two measured windows in this risk set. For each marker, a logistic model of repeated testing on the eight clinical variables estimates the probability of eligibility. We bound probabilities to [0.02, 0.98] and take the reciprocal among eligible patients. The archived summaries do not uniquely identify the historical lower bound. The reconstruction uses 0.02 for that bound. The IPW_overlap table gives counts affected by clipping and effective sample size. Archived means and maxima use unnormalized weights.
+
+For class associations, each weighted logistic fit includes the categorical class and the eight clinical variables. We rescale weights to mean one and fit a quasibinomial logit model. The sandwich variance uses independent participant contributions and finite-sample multiplier n/(n–1). Two-sided P values use the model residual degrees of freedom and a t distribution. To preserve the archived convention, intervals use the coefficient plus or minus 1.96 sandwich standard errors on the log scale. These intervals treat the estimated weights as fixed. The 12 P values are adjusted as one family. This analysis retains the same class assignments and cannot remove selection on unmeasured variables.
+
+## Table 12 and Supplementary Figure S4
+
+For bilirubin, creatinine and INR, we tested a one-degree-of-freedom product of ordinal class and each binary subgroup. Both main effects and the other seven clinical terms enter the logistic model. For age modification, the age-65 indicator replaces continuous age. The female indicator replaces sex in the sex interaction. The subgroup-specific estimates come from separate models fitted within each stratum, adjusting for the remaining seven variables. They need not equal contrast estimates from the interaction model. Each estimated effect is an odds ratio per one-class increase in marker level. This coding imposes a linear trend in log odds across class number. Confidence intervals are pointwise using 1.96 standard errors. Two-sided Wald interaction P values are adjusted over 24 tests. The figure highlights adjusted interaction P values below 0.05. Interpret these exploratory estimates cautiously, especially in small strata.
+
+The aggregate outputs include small subgroups and survival curve coordinates. Review disclosure obligations before any sharing. Never distribute the linked clinical files, patient-level labels or model objects.
+
